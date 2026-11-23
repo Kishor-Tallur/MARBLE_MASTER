@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101722">
+    <meta name="description" content="A thoughtful, beautifully crafted game of classic marble solitaire.">
+    <title>Marble Masters — English Classic</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Marble Masters home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="#1e3040"/>
+              <circle cx="18" cy="18" r="10.5" fill="#21b9e8"/>
+              <circle cx="14.5" cy="14" r="3.3" fill="#d9f8ff" opacity=".92"/>
+              <path d="M12 23c3.8 3.2 9.4 3.3 13.2-.1" fill="none" stroke="#8cecff" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">MARBLE <b>MASTERS</b></span>
+            <span class="brand-tagline">A quieter kind of challenge</span>
+          </span>
+        </a>
+        <div class="topbar-actions">
+          <span class="edition-label"><span class="live-dot"></span> CLASSIC TABLE</span>
+          <button class="icon-button" id="sound-toggle" type="button" aria-label="Mute sounds" title="Toggle sound">
+            <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12.5-2.5a6 6 0 0 1 0 9m2.5-11.5a9.5 9.5 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="avatar-button" id="rules-open" type="button" aria-label="How to play" title="How to play">?</button>
+        </div>
+      </header>
+
+      <main class="game-layout">
+        <section class="play-column" aria-labelledby="game-title">
+          <div class="level-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> AWAKENING <span class="slash">/</span> TRIAL 01</div>
+              <h1 id="game-title">English <span>Classic</span></h1>
+              <p class="level-subtitle">A timeless test of patience and foresight.</p>
+            </div>
+            <div class="level-stamp" aria-label="33-hole traditional board">
+              <span class="stamp-number">33</span>
+              <span class="stamp-label">HOLES</span>
+            </div>
+          </div>
+
+          <div class="board-frame" id="board-frame">
+            <div class="board-topline">
+              <span><span class="board-status-dot"></span> YOUR BOARD</span>
+              <span id="board-state-label">READY WHEN YOU ARE</span>
+            </div>
+            <div class="board-wrap">
+              <svg id="board" class="board-svg" viewBox="0 0 560 560" role="group" aria-label="English Classic marble solitaire board"></svg>
+            </div>
+            <div class="board-bottomline">
+              <span class="wood-grain-mark" aria-hidden="true">✳</span>
+              <span>Hand-finished oak <i>·</i> English rules</span>
+              <span class="board-shortcut">CLICK A MARBLE TO BEGIN</span>
+            </div>
+          </div>
+
+          <div class="interaction-tip" aria-live="polite">
+            <span class="tip-icon" aria-hidden="true">✦</span>
+            <span id="tip-text">Select a marble. Legal landing holes will glow green.</span>
+            <span class="tip-step" id="turn-indicator">01</span>
+          </div>
+        </section>
+
+        <aside class="control-column" aria-label="Game controls and progress">
+          <section class="session-card">
+            <div class="session-card-head">
+              <div>
+                <p class="card-kicker">THIS SESSION</p>
+                <h2>Find your rhythm</h2>
+              </div>
+              <div class="timer-block">
+                <span class="timer-caption">TIME</span>
+                <span id="timer" class="timer">00:00</span>
+              </div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-box">
+                <span class="stat-icon move-icon" aria-hidden="true">↗</span>
+                <span class="stat-value" id="moves-count">00</span>
+                <span class="stat-label">MOVES MADE</span>
+              </div>
+              <div class="stat-divider"></div>
+              <div class="stat-box">
+                <span class="stat-icon marble-icon" aria-hidden="true">●</span>
+                <span class="stat-value teal" id="marbles-count">32</span>
+                <span class="stat-label">MARBLES LEFT</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="target-card" aria-labelledby="target-title">
+            <div class="target-heading">
+              <div>
+                <p class="card-kicker">THE CHALLENGE</p>
+                <h2 id="target-title">One marble remains.</h2>
+              </div>
+              <span class="target-icon" aria-hidden="true">◎</span>
+            </div>
+            <div class="star-row" aria-label="Three-star move targets">
+              <span class="star-tier"><span class="star-symbol">★</span><span>31</span></span>
+              <span class="star-track"></span>
+              <span class="star-tier"><span class="star-symbol">★</span><span>34</span></span>
+              <span class="star-track"></span>
+              <span class="star-tier"><span class="star-symbol">★</span><span>40</span></span>
+            </div>
+            <div class="target-legend"><span>3 STARS</span><span>2 STARS</span><span>1 STAR</span></div>
+            <p class="target-footnote">Fewer moves earn more stars. The center finish is a little extra magic.</p>
+          </section>
+
+          <section class="assist-card" aria-labelledby="assist-title">
+            <div class="assist-heading">
+              <div>
+                <p class="card-kicker">A LITTLE GUIDANCE</p>
+                <h2 id="assist-title">Need a nudge?</h2>
+              </div>
+              <div class="hint-counter" aria-label="Hints remaining">
+                <span id="hints-remaining">10</span><small>/ 10</small>
+              </div>
+            </div>
+            <p class="assist-copy">Hints reveal a move that keeps a winning path open.</p>
+            <button class="primary-button" id="hint-button" type="button">
+              <span class="button-sparkle" aria-hidden="true">✦</span>
+              <span>Show me a hint</span>
+              <span class="button-shortcut">H</span>
+            </button>
+            <div class="hint-dots" id="hint-dots" aria-hidden="true"></div>
+          </section>
+
+          <section class="action-card" aria-label="Board actions">
+            <button class="action-button" id="undo-button" type="button">
+              <span class="action-icon" aria-hidden="true">↶</span>
+              <span><b>Undo move</b><small>Take it back</small></span>
+              <kbd>U</kbd>
+            </button>
+            <button class="action-button" id="restart-button" type="button">
+              <span class="action-icon" aria-hidden="true">⟲</span>
+              <span><b>Start over</b><small>Reset the board</small></span>
+              <kbd>R</kbd>
+            </button>
+            <button class="action-button" id="solution-button" type="button">
+              <span class="action-icon" aria-hidden="true">▷</span>
+              <span><b>Watch a solution</b><small>See one full path</small></span>
+              <kbd>S</kbd>
+            </button>
+          </section>
+
+          <div class="best-score" id="best-score">
+            <span class="best-score-icon" aria-hidden="true">✧</span>
+            <span><b>Your best</b><small id="best-score-text">No finish yet — your first one counts.</small></span>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="page-footer">
+        <span>MARBLE MASTERS <span class="footer-dot">·</span> ENGLISH CLASSIC</span>
+        <span class="footer-controls"><kbd>H</kbd> HINT <i></i> <kbd>U</kbd> UNDO <i></i> <kbd>R</kbd> RESTART <i></i> <kbd>S</kbd> SOLUTION</span>
+        <button id="rules-footer" type="button">HOW TO PLAY <span aria-hidden="true">↗</span></button>
+      </footer>
+    </div>
+
+    <div class="modal-backdrop" id="modal" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" id="modal-close" type="button" aria-label="Close">×</button>
+        <div class="modal-emblem" aria-hidden="true">✦</div>
+        <p class="card-kicker">THE RULES ARE SIMPLE</p>
+        <h2 id="modal-title">Think one move ahead.</h2>
+        <p class="modal-intro">Jump one marble over another into an empty hole. The marble you jumped is removed. Keep going until just one remains.</p>
+        <ol class="rules-list">
+          <li><span>01</span><p><b>Choose a marble</b><small>Green holes show where it can land.</small></p></li>
+          <li><span>02</span><p><b>Jump in a straight line</b><small>Only up, down, left, or right. No diagonals.</small></p></li>
+          <li><span>03</span><p><b>Clear the board</b><small>One marble wins. Fewer moves earn more stars.</small></p></li>
+        </ol>
+        <div class="modal-hint-note"><span>✦</span> You have 10 hints per attempt. Restarting gives you a fresh set.</div>
+        <button class="primary-button modal-play" id="modal-play" type="button">Got it, let’s play <span aria-hidden="true">→</span></button>
+      </section>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="game.js" defer></script>
+  </body>
+</html>

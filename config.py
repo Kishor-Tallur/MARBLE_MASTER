@@ -1,0 +1,21 @@
+"""Shared application configuration."""
+
+from __future__ import annotations
+
+WINDOW_TITLE = "Marble Masters"
+WINDOW_WIDTH = 1280
+WINDOW_HEIGHT = 800
+FPS = 60
+
+COLOR_BACKGROUND = (16, 23, 34)
+COLOR_PANEL = (24, 34, 48)
+COLOR_PANEL_EDGE = (45, 59, 76)
+COLOR_WOOD = (88, 56, 36)
+COLOR_WOOD_LIGHT = (166, 108, 67)
+COLOR_HOLE = (36, 26, 22)
+COLOR_BLUE = (33, 185, 232)
+COLOR_TEAL = (53, 214, 177)
+COLOR_GOLD = (255, 209, 102)
+COLOR_TEXT = (243, 245, 247)
+COLOR_MUTED = (155, 169, 186)
+
