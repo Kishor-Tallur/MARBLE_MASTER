@@ -152,7 +152,8 @@ class GameApplication:
         elif key == pygame.K_p:
             self._toggle_pause()
         elif key == pygame.K_s:
-            self.play_solution()
+            self.feedback = "Solution is locked"
+            self.feedback_error = True
 
     def _display_to_canvas(self, position: tuple[int, int]) -> tuple[int, int] | None:
         if self.display is None:
@@ -231,7 +232,7 @@ class GameApplication:
 
     def _apply_move(self, move: Move) -> None:
         self.history.append(self.state)
-        self.state = self.state.apply_move(move)
+        self.state = self.state.apply_move(self.geometry, move)
         self.move_count += 1
         self.selected = None
         self.feedback = "Captured! Keep solving"
@@ -297,27 +298,19 @@ class GameApplication:
         self.audio.play("hint")
 
     def play_solution(self) -> None:
-        if self.solution_playback:
-            self.solution_playback = False
-            self.playback_moves.clear()
-            self.feedback = "Solution playback stopped"
-            return
-        solution = find_solution(self.geometry, self.state)
-        if not solution:
-            self.feedback = "No solution from this position"
-            self.feedback_error = True
-            return
-        self.playback_moves = list(solution)
-        self.solution_playback = True
-        self.selected = None
-        self.feedback = f"Playing solution: {len(solution)} moves"
+        self.solution_playback = False
+        self.playback_moves.clear()
+        self.feedback = "Solution is locked"
+        self.feedback_error = True
 
     def _toggle_pause(self) -> None:
         if self.paused:
-            self.elapsed += time.monotonic() - self.paused_at
+            self.started_at = time.monotonic()
             self.paused = False
         else:
-            self.paused_at = time.monotonic()
+            now = time.monotonic()
+            self.elapsed += now - self.started_at
+            self.started_at = now
             self.paused = True
 
     def _update(self) -> None:
@@ -340,9 +333,9 @@ class GameApplication:
             if not hasattr(self, "_playback_tick") or now - self._playback_tick >= 0.32:
                 self._playback_tick = now
                 move = self.playback_moves.pop(0)
-                if self.state.can_move(move):
+                if self.state.can_move(self.geometry, move):
                     self.history.append(self.state)
-                    self.state = self.state.apply_move(move)
+                    self.state = self.state.apply_move(self.geometry, move)
                     self.move_count += 1
                     self.selected = move[2]
                     self._check_position()
@@ -530,7 +523,7 @@ class GameApplication:
             922,
             626,
         )
-        self._draw_button("solution", "SOLUTION  S", 922, 680)
+        self._draw_button("solution", "SOLUTION  LOCKED", 922, 680)
         self._draw_button("pause", "PAUSE  P", 922, 114)
 
     def _draw_button(self, name: str, label: str, x: int, y: int) -> None:
@@ -538,7 +531,7 @@ class GameApplication:
         mouse_x, mouse_y = pygame.mouse.get_pos()
         display_point = self._display_to_canvas((mouse_x, mouse_y))
         hovered = display_point is not None and rect.collidepoint(display_point)
-        disabled = name == "hint" and self.hints_remaining <= 0
+        disabled = name == "solution" or (name == "hint" and self.hints_remaining <= 0)
         if disabled:
             base = (31, 40, 52)
             text_color = (112, 126, 142)
@@ -558,7 +551,7 @@ class GameApplication:
     def _draw_footer(self) -> None:
         pygame.draw.line(self.canvas, COLOR_PANEL_EDGE, (82, 752), (1218, 752), 1)
         self._text(
-            "SELECT  →  MOVE  ·  U UNDO  ·  R RESTART  ·  H HINT  ·  S SOLUTION  ·  P PAUSE",
+            "SELECT  →  MOVE  ·  U UNDO  ·  R RESTART  ·  H HINT  ·  P PAUSE",
             self.small_font,
             COLOR_MUTED,
             82,

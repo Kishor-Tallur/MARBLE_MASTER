@@ -97,6 +97,26 @@ h1 span { color: var(--gold); }
 .level-stamp { display: grid; justify-items: center; padding: 9px 14px 8px; border: 1px solid rgba(255, 209, 102, .2); border-radius: 12px; background: rgba(255, 209, 102, .045); }
 .stamp-number { color: var(--gold); font: 700 20px/1 'Manrope', sans-serif; }
 .stamp-label { margin-top: 4px; color: #a99a78; font-size: 8px; font-weight: 700; letter-spacing: .16em; }
+.level-picker {
+  display: grid;
+  gap: 5px;
+  min-width: 154px;
+  color: #8797aa;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+.level-picker select {
+  height: 38px;
+  border: 1px solid rgba(255, 209, 102, .2);
+  border-radius: 10px;
+  background: #192534;
+  color: #f3f5f7;
+  padding: 0 34px 0 10px;
+  font-size: 11px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
 
 .board-frame {
   overflow: hidden;
@@ -218,6 +238,47 @@ kbd { min-width: 20px; padding: 3px 5px; border: 1px solid rgba(169, 188, 207, .
 .modal-close { position: absolute; top: 15px; right: 16px; width: 32px; height: 32px; border: 1px solid var(--panel-line); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; font-size: 21px; }
 .modal-close:hover { color: var(--ink); border-color: #708093; }
 .modal-emblem { display: grid; width: 38px; height: 38px; place-items: center; margin-bottom: 22px; border: 1px solid rgba(255, 209, 102, .25); border-radius: 12px; background: rgba(255, 209, 102, .07); color: var(--gold); font-size: 19px; }
+.account-card { width: min(520px, 100%); }
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 18px 0;
+}
+.profile-stats div {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .025);
+}
+.profile-stats b { color: var(--gold); font-size: 18px; }
+.profile-stats small { color: var(--muted); font-size: 8px; letter-spacing: .1em; }
+.progress-list {
+  max-height: 190px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.progress-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 7px 9px;
+  border: 1px solid rgba(176, 196, 218, .08);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.progress-row.locked { opacity: .45; }
+.progress-row b { color: var(--ink); }
+.progress-row .level-stars { color: var(--gold); letter-spacing: 2px; }
+.account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.account-actions button { min-height: 42px; border-radius: 9px; cursor: pointer; }
 .modal-card h2 { margin: 7px 0 9px; font: 700 24px 'Manrope', sans-serif; letter-spacing: -.04em; }
 .modal-intro { margin: 0; color: #a8b5c3; font-size: 11px; line-height: 1.65; }
 .rules-list { display: grid; gap: 13px; margin: 23px 0 18px; padding: 0; list-style: none; }

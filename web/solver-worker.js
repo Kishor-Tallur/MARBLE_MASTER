@@ -1,67 +1,119 @@
 "use strict";
 
 const SIZE = 7;
-const VALID = [];
-for (let row = 0; row < SIZE; row += 1) {
-  for (let col = 0; col < SIZE; col += 1) {
-    if (row >= 2 && row <= 4 || col >= 2 && col <= 4) VALID.push(row * SIZE + col);
-  }
-}
-const INDEX = new Map(VALID.map((position, index) => [position, index]));
 const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-const MOVES = [];
-for (const source of VALID) {
-  const row = Math.floor(source / SIZE);
-  const col = source % SIZE;
-  for (const [dr, dc] of DIRECTIONS) {
-    const jumpedRow = row + dr;
-    const jumpedCol = col + dc;
-    const destinationRow = row + 2 * dr;
-    const destinationCol = col + 2 * dc;
-    if (jumpedRow < 0 || jumpedRow >= SIZE || jumpedCol < 0 || jumpedCol >= SIZE
-      || destinationRow < 0 || destinationRow >= SIZE
-      || destinationCol < 0 || destinationCol >= SIZE) continue;
-    const jumped = jumpedRow * SIZE + jumpedCol;
-    const destination = destinationRow * SIZE + destinationCol;
-    if (INDEX.has(jumped) && INDEX.has(destination)) {
-      MOVES.push({
-        source: INDEX.get(source),
-        jumped: INDEX.get(jumped),
-        destination: INDEX.get(destination),
-        sourcePosition: source,
-        jumpedPosition: jumped,
-        destinationPosition: destination,
-      });
-    }
-  }
+
+let cancelled = false;
+
+function postInterrupted(reason, metrics) {
+  self.postMessage({
+    completed: false,
+    solutionFound: false,
+    limitReached: reason,
+    ...metrics,
+  });
 }
-const BITS = Array.from({ length: VALID.length }, (_, index) => 1n << BigInt(index));
 
 self.onmessage = ({ data }) => {
+  if (data.command === "cancel") {
+    cancelled = true;
+    return;
+  }
+  cancelled = false;
+
   const startTime = performance.now();
-  const deadlineMs = 12000;
-  const maxVisited = 900000;
-  const occupied = new Set(data.occupied);
+  const timeoutMs = Number.isFinite(data.timeoutMs) ? data.timeoutMs : 12000;
+  const maxVisited = Number.isInteger(data.nodeLimit) ? data.nodeLimit : 900000;
+  const target = data.target === undefined || data.target === null ? null : Number(data.target);
+  const VALID = data.valid || [];
+  if (target !== null && !VALID.includes(target)) {
+    self.postMessage({
+      completed: false,
+      solutionFound: false,
+      limitReached: "invalid_target",
+      explored: 0,
+      memoHits: 0,
+      failedStates: 0,
+      durationSeconds: 0,
+    });
+    return;
+  }
+  const INDEX = new Map(VALID.map((position, index) => [position, index]));
+  const MOVES = [];
+  for (const source of VALID) {
+    const row = Math.floor(source / SIZE);
+    const col = source % SIZE;
+    for (const [dr, dc] of DIRECTIONS) {
+      const jumped = (row + dr) * SIZE + col + dc;
+      const destination = (row + 2 * dr) * SIZE + col + 2 * dc;
+      if (INDEX.has(jumped) && INDEX.has(destination)) {
+        MOVES.push({
+          source: INDEX.get(source),
+          jumped: INDEX.get(jumped),
+          destination: INDEX.get(destination),
+          sourcePosition: source,
+          jumpedPosition: jumped,
+          destinationPosition: destination,
+        });
+      }
+    }
+  }
+  const BITS = Array.from({ length: VALID.length }, (_, index) => 1n << BigInt(index));
   let mask = 0n;
-  for (const position of occupied) {
+  for (const position of data.occupied || []) {
     const index = INDEX.get(position);
     if (index !== undefined) mask |= BITS[index];
   }
 
-  const failed = new Set();
+  const memo = new Map();
   const path = [];
-  let visited = 0;
-  const timeLimit = { expired: false };
+  let explored = 0;
+  let memoHits = 0;
+  let failedStates = 0;
+  let limitReached = null;
+
+  function metrics() {
+    return {
+      explored,
+      memoHits,
+      failedStates,
+      durationSeconds: (performance.now() - startTime) / 1000,
+    };
+  }
 
   function dfs(state, marbleCount) {
-    if (marbleCount === 1) return true;
-    if (visited >= maxVisited || performance.now() - startTime >= deadlineMs) {
-      timeLimit.expired = true;
-      return false;
+    if (cancelled) {
+      limitReached = "cancelled";
+      return null;
     }
-    const key = state.toString();
-    if (failed.has(key)) return false;
-    visited += 1;
+    if (performance.now() - startTime >= timeoutMs) {
+      limitReached = "timeout";
+      return null;
+    }
+    if (explored >= maxVisited) {
+      limitReached = "node_limit";
+      return null;
+    }
+    if (marbleCount === 1) {
+      if (target === null) {
+        setMemo(state, 1, []);
+        return [];
+      }
+      if (!INDEX.has(target)) return null;
+      const targetBit = 1n << BigInt(INDEX.get(target));
+      if ((state & targetBit) !== 0n) {
+        setMemo(state, 1, []);
+        return [];
+      }
+      return null;
+    }
+
+    const remembered = getMemo(state, marbleCount);
+    if (remembered !== undefined) {
+      memoHits += 1;
+      return remembered === null ? null : remembered.map((move) => move);
+    }
+    explored += 1;
 
     const candidates = [];
     for (const move of MOVES) {
@@ -71,50 +123,86 @@ self.onmessage = ({ data }) => {
       if ((state & sourceBit) !== 0n
         && (state & jumpedBit) !== 0n
         && (state & destinationBit) === 0n) {
-        const nextState = state ^ sourceBit ^ jumpedBit | destinationBit;
-        const onward = countMoves(nextState);
-        candidates.push({ move, nextState, onward });
+        const nextState = (state ^ sourceBit ^ jumpedBit) | destinationBit;
+        candidates.push({ move, nextState });
       }
     }
-
-    candidates.sort((a, b) => a.onward - b.onward);
-    for (const { move, nextState } of candidates) {
-      path.push(move);
-      if (dfs(nextState, marbleCount - 1)) return true;
-      path.pop();
-      if (timeLimit.expired) return false;
+    if (target !== null) {
+      const targetRow = Math.floor(target / SIZE);
+      const targetCol = target % SIZE;
+      candidates.sort((a, b) => {
+        const ar = Math.floor(a.move.destinationPosition / SIZE);
+        const ac = a.move.destinationPosition % SIZE;
+        const br = Math.floor(b.move.destinationPosition / SIZE);
+        const bc = b.move.destinationPosition % SIZE;
+        return (Math.abs(ar - targetRow) + Math.abs(ac - targetCol))
+          - (Math.abs(br - targetRow) + Math.abs(bc - targetCol));
+      });
     }
-    failed.add(key);
-    return false;
+    for (const { move, nextState } of candidates) {
+        path.push(move);
+        const onward = dfs(nextState, marbleCount - 1);
+        if (limitReached !== null) return null;
+        if (onward !== null) {
+          const result = [move, ...onward];
+          setMemo(state, marbleCount, result);
+          return result;
+        }
+        path.pop();
+    }
+    setMemo(state, marbleCount, null);
+    failedStates += 1;
+    return null;
   }
 
-  function countMoves(state) {
-    let count = 0;
-    for (const move of MOVES) {
-      if ((state & BITS[move.source]) !== 0n
-        && (state & BITS[move.jumped]) !== 0n
-        && (state & BITS[move.destination]) === 0n) count += 1;
+  function getMemo(state, marbleCount) {
+    const countMemo = memo.get(marbleCount);
+    return countMemo ? countMemo.get(state) : undefined;
+  }
+
+  function setMemo(state, marbleCount, value) {
+    let countMemo = memo.get(marbleCount);
+    if (!countMemo) {
+      countMemo = new Map();
+      memo.set(marbleCount, countMemo);
     }
-    return count;
+    countMemo.set(state, value);
   }
 
   try {
-    const solved = dfs(mask, occupied.size);
-    if (solved) {
+    const solution = dfs(mask, (data.occupied || []).length);
+    if (limitReached !== null) {
+      postInterrupted(limitReached, metrics());
+      return;
+    }
+    if (solution !== null) {
       self.postMessage({
-        solution: path.map((move) => ({
+        completed: true,
+        solutionFound: true,
+        limitReached: null,
+        solution: solution.map((move) => ({
           source: move.sourcePosition,
           jumped: move.jumpedPosition,
           destination: move.destinationPosition,
         })),
-        visited,
+        ...metrics(),
       });
-    } else if (timeLimit.expired) {
-      self.postMessage({ error: "The search reached its safe time or memory limit.", visited });
     } else {
-      self.postMessage({ solution: null, visited });
+      self.postMessage({
+        completed: true,
+        solutionFound: false,
+        limitReached: null,
+        solution: null,
+        ...metrics(),
+      });
     }
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : "The puzzle search failed." });
+    self.postMessage({
+      completed: false,
+      solutionFound: false,
+      limitReached: "error",
+      error: error instanceof Error ? error.message : "The puzzle search failed.",
+      ...metrics(),
+    });
   }
 };

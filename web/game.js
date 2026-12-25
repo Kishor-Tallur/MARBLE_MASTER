@@ -5,35 +5,63 @@
   const HINT_LIMIT = 10;
   const STORAGE_KEY = "marble-masters.web.english-classic.v1";
   const BEST_KEY = "marble-masters.web.best.v1";
+  const PROGRESS_KEY = "marble-masters.web.progress.v1";
+  const PROFILE_KEY = "marble-masters.web.profile.v1";
   const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  const VALID = [];
-  for (let row = 0; row < SIZE; row += 1) {
-    for (let col = 0; col < SIZE; col += 1) {
-      if (row >= 2 && row <= 4 || col >= 2 && col <= 4) {
-        VALID.push(row * SIZE + col);
+  const LEVELS = [
+    { id: 1, name: "English Classic", shape: "classic", empty: [24], target: 24, stars: [31, 34, 40], subtitle: "A timeless test of patience and foresight." },
+    { id: 2, name: "Mini Cross", shape: "mini", empty: [24], target: 24, stars: [6, 8, 10], subtitle: "Learn the first clean jump." },
+    { id: 3, name: "Diamond Step", shape: "diamond", empty: [24], target: 24, stars: [8, 10, 12], subtitle: "Clear the diamond one move at a time." },
+    { id: 4, name: "Triangle Rise", shape: "triangle", empty: [24], target: 24, stars: [8, 10, 12], subtitle: "Follow the widening triangle." },
+    { id: 5, name: "Fortress Gate", shape: "fortress", empty: [24], target: 24, stars: [18, 22, 26], subtitle: "Work from the open gate inward." },
+    { id: 6, name: "Forked Cross", shape: "asymmetric", empty: [24], target: 24, stars: [18, 22, 26], subtitle: "Navigate an uneven outer ring." },
+  ];
+  const LEVEL_KEY = "marble-masters.web.level.v1";
+  let activeLevel = LEVELS.find((level) => level.id === (safeRead(LEVEL_KEY, 1) || 1)) || LEVELS[0];
+  let VALID = [];
+  let VALID_SET = new Set();
+  let MOVES = [];
+
+  function configureLevel(level) {
+    const positions = [];
+    for (let row = 0; row < SIZE; row += 1) {
+      for (let col = 0; col < SIZE; col += 1) {
+        let valid = false;
+        if (level.shape === "classic") valid = row >= 2 && row <= 4 || col >= 2 && col <= 4;
+        if (level.shape === "mini") valid = row >= 2 && row <= 4 && col >= 1 && col <= 5
+          || col >= 2 && col <= 4 && row >= 1 && row <= 5;
+        if (level.shape === "mini") valid = valid
+          && !((row === 2 || row === 4) && (col === 1 || col === 5));
+        if (level.shape === "diamond") valid = absDistance(row, col, 3, 3) <= 2;
+        if (level.shape === "triangle") valid = row >= 1 && row <= 5 && col >= 1 && col <= row;
+        if (level.shape === "fortress") valid = (row >= 2 && row <= 4 || col >= 2 && col <= 4)
+          && !((row === 2 || row === 4) && (col === 2 || col === 4));
+        if (level.shape === "asymmetric") valid = (row >= 1 && row <= 5 && col >= 1 && col <= 5)
+          && !(row === 1 && col === 1) && !(row === 5 && col === 5);
+        if (valid) positions.push(row * SIZE + col);
+      }
+    }
+    VALID = positions;
+    VALID_SET = new Set(VALID);
+    MOVES = [];
+    for (const source of VALID) {
+      const row = Math.floor(source / SIZE);
+      const col = source % SIZE;
+      for (const [dr, dc] of DIRECTIONS) {
+        const jumped = (row + dr) * SIZE + col + dc;
+        const destination = (row + 2 * dr) * SIZE + col + 2 * dc;
+        if (VALID_SET.has(jumped) && VALID_SET.has(destination)) {
+          MOVES.push({ source, jumped, destination });
+        }
       }
     }
   }
-  const VALID_SET = new Set(VALID);
-  const MOVES = [];
-  for (const source of VALID) {
-    const row = Math.floor(source / SIZE);
-    const col = source % SIZE;
-    for (const [dr, dc] of DIRECTIONS) {
-      const jumpedRow = row + dr;
-      const jumpedCol = col + dc;
-      const destinationRow = row + 2 * dr;
-      const destinationCol = col + 2 * dc;
-      if (jumpedRow < 0 || jumpedRow >= SIZE || jumpedCol < 0 || jumpedCol >= SIZE
-        || destinationRow < 0 || destinationRow >= SIZE
-        || destinationCol < 0 || destinationCol >= SIZE) continue;
-      const jumped = jumpedRow * SIZE + jumpedCol;
-      const destination = destinationRow * SIZE + destinationCol;
-      if (VALID_SET.has(jumped) && VALID_SET.has(destination)) {
-        MOVES.push({ source, jumped, destination });
-      }
-    }
+
+  function absDistance(row, col, centerRow, centerCol) {
+    return Math.abs(row - centerRow) + Math.abs(col - centerCol);
   }
+
+  configureLevel(activeLevel);
 
   const CANONICAL_COORDINATES = [
     [[1, 3], [2, 3], [3, 3]], [[2, 1], [2, 2], [2, 3]],
@@ -100,8 +128,10 @@
   const toastElement = document.querySelector("#toast");
   const soundToggle = document.querySelector("#sound-toggle");
   const modal = document.querySelector("#modal");
+  const levelSelect = document.querySelector("#level-select");
+  const accountModal = document.querySelector("#account-modal");
 
-  const initialState = new Set(VALID.filter((position) => position !== 24));
+  let initialState = new Set(VALID.filter((position) => !activeLevel.empty.includes(position)));
   let state = new Set(initialState);
   let selected = null;
   let hintedMove = null;
@@ -122,6 +152,8 @@
   let audioContext = null;
   let muted = safeRead("marble-masters.web.muted.v1", false) === true;
   let sessionBest = safeRead(BEST_KEY, null);
+  let progress = normalizeProgress(safeRead(PROGRESS_KEY, null));
+  let authenticatedUser = null;
   let lastMoved = null;
   let lastTimerDisplay = -1;
 
@@ -139,21 +171,94 @@
     }
   }
 
+  function normalizeProgress(saved) {
+  const result = {};
+  for (const level of LEVELS) {
+    const entry = saved?.[level.id] || saved?.[String(level.id)];
+    result[level.id] = {
+      status: level.id === 1 ? "unlocked" : entry?.status || "locked",
+      starsEarned: Number.isInteger(entry?.starsEarned) ? Math.max(0, Math.min(3, entry.starsEarned)) : 0,
+      bestMoves: Number.isInteger(entry?.bestMoves) ? entry.bestMoves : null,
+      bestTime: Number.isFinite(entry?.bestTime) ? entry.bestTime : null,
+    };
+  }
+  if (result[1].status !== "unlocked") result[1].status = "unlocked";
+  for (let index = 1; index < LEVELS.length; index += 1) {
+    if (result[LEVELS[index - 1].id].starsEarned > 0) result[LEVELS[index].id].status = "unlocked";
+  }
+  return result;
+  }
+
+  function saveProgress() {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  } catch (error) {
+    console.warn("Could not save level progress.", error);
+  }
+  cloudSaveProgress();
+  }
+
+  function cloudSaveProgress() {
+  if (!authenticatedUser || !window.MarbleFirebase?.configured) return;
+  window.MarbleFirebase.saveProgress(progress).catch((error) => {
+    console.warn("Could not sync progress to Firebase.", error);
+  });
+  }
+
+  function mergeProgress(remote) {
+  const normalized = normalizeProgress(remote);
+  for (const level of LEVELS) {
+    const localEntry = progress[level.id];
+    const remoteEntry = normalized[level.id];
+    progress[level.id].starsEarned = Math.max(localEntry.starsEarned, remoteEntry.starsEarned);
+    progress[level.id].status = remoteEntry.status === "unlocked" || localEntry.status === "unlocked"
+      ? "unlocked" : "locked";
+    if (localEntry.bestMoves !== null && remoteEntry.bestMoves !== null) {
+      progress[level.id].bestMoves = Math.min(localEntry.bestMoves, remoteEntry.bestMoves);
+    } else {
+      progress[level.id].bestMoves = localEntry.bestMoves ?? remoteEntry.bestMoves;
+    }
+    if (localEntry.bestTime !== null && remoteEntry.bestTime !== null) {
+      progress[level.id].bestTime = Math.min(localEntry.bestTime, remoteEntry.bestTime);
+    } else {
+      progress[level.id].bestTime = localEntry.bestTime ?? remoteEntry.bestTime;
+    }
+  }
+  for (let index = 1; index < LEVELS.length; index += 1) {
+    if (progress[LEVELS[index - 1].id].starsEarned > 0) progress[LEVELS[index].id].status = "unlocked";
+  }
+  saveProgress();
+  }
+
   function stateKey(positions) {
     return [...positions].sort((a, b) => a - b).join(",");
   }
 
   function applyMoveToSet(positions, move) {
+    if (!isLegalMove(positions, move)) {
+      throw new Error("Illegal marble move");
+    }
     positions.delete(move.source);
     positions.delete(move.jumped);
     positions.add(move.destination);
   }
 
-  function legalMoves(positions) {
-    return MOVES.filter((move) =>
-      positions.has(move.source)
+  function isLegalMove(positions, move) {
+    return Boolean(move)
+      && VALID_SET.has(move.source)
+      && VALID_SET.has(move.jumped)
+      && VALID_SET.has(move.destination)
+      && positions.has(move.source)
       && positions.has(move.jumped)
-      && !positions.has(move.destination));
+      && !positions.has(move.destination)
+      && MOVES.some(candidate =>
+        candidate.source === move.source
+        && candidate.jumped === move.jumped
+        && candidate.destination === move.destination);
+  }
+
+  function legalMoves(positions) {
+    return MOVES.filter((move) => isLegalMove(positions, move));
   }
 
   function encodePosition(position) {
@@ -166,6 +271,7 @@
   }
 
   function buildBoard() {
+    boardHoles.clear();
     board.innerHTML = `
       <defs>
         <linearGradient id="woodGradient" x1="0" y1="0" x2="1" y2="1">
@@ -263,10 +369,9 @@
       hintsRemaining > 0 ? solving ? "Finding a path…" : "Show me a hint" : "No hints left";
     undoButton.disabled = history.length === 0 || solving || finished || playbackTimer !== null;
     restartButton.disabled = solving;
-    solutionButton.disabled = solving || finished;
-    solutionButton.querySelector("b").textContent = playbackTimer === null ? "Watch a solution" : "Stop playback";
-    solutionButton.querySelector("small").textContent =
-      playbackTimer === null ? "See one full path" : "Pause the playback";
+    solutionButton.disabled = true;
+    solutionButton.querySelector("b").textContent = "Solution locked";
+    solutionButton.querySelector("small").textContent = "Unavailable";
     document.querySelector("#hints-remaining").setAttribute(
       "aria-label",
       `${hintsRemaining} of ${HINT_LIMIT} hints remaining`,
@@ -280,16 +385,25 @@
     boardStateLabel.textContent = finished
       ? "TRIAL COMPLETE"
       : playbackTimer !== null ? "SOLUTION IN PROGRESS" : selected !== null ? "CHOOSE A GREEN HOLE" : "READY WHEN YOU ARE";
-    turnIndicator.textContent = String(Math.min(moveCount + 1, 31)).padStart(2, "0");
+    turnIndicator.textContent = String(Math.min(moveCount + 1, activeLevel.stars[2])).padStart(2, "0");
     updateStarProgress();
     saveGame();
   }
 
   function updateStarProgress() {
-    const stars = moveCount <= 31 ? 3 : moveCount <= 34 ? 2 : moveCount <= 40 ? 1 : 0;
+    const stars = calculateStars();
     document.querySelectorAll(".star-tier").forEach((tier, index) => {
       tier.classList.toggle("reached", !finished && stars >= 3 - index);
     });
+    const tierValues = document.querySelectorAll(".star-tier span:last-child");
+    tierValues.forEach((value, index) => {
+      value.textContent = String(activeLevel.stars[index]);
+    });
+  }
+
+  function calculateStars() {
+    const [threeStar, twoStar, oneStar] = activeLevel.stars;
+    return moveCount <= threeStar ? 3 : moveCount <= twoStar ? 2 : moveCount <= oneStar ? 1 : 0;
   }
 
   function handleHoleClick(position) {
@@ -397,32 +511,65 @@
   }
 
   function getCanonicalSolution() {
+    if (activeLevel.shape !== "classic") return null;
     const solution = canonicalStates.get(stateKey(state));
     return solution === undefined ? null : solution;
   }
 
   function askWorkerToSolve() {
     if (solvePromise) return solvePromise;
+    const requestGeneration = solveGeneration;
     solvePromise = new Promise((resolve, reject) => {
-      try {
-        if (!worker) {
-          worker = new Worker("solver-worker.js");
-          worker.addEventListener("error", (event) => {
-            reject(new Error(event.message || "The puzzle solver could not start."));
-            pendingSolveReject = null;
-            solvePromise = null;
-          });
+      let timeoutId = null;
+      let requestWorker = null;
+      let settled = false;
+      const cleanup = () => {
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
+        if (requestWorker) {
+          requestWorker.removeEventListener("message", handleMessage);
+          requestWorker.removeEventListener("error", handleError);
         }
-        const handleMessage = (event) => {
-          worker.removeEventListener("message", handleMessage);
-          pendingSolveReject = null;
-          solvePromise = null;
-          if (event.data.error) reject(new Error(event.data.error));
-          else resolve(event.data.solution);
-        };
+      };
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (requestWorker && worker === requestWorker) {
+          requestWorker.terminate();
+          worker = null;
+        }
+        solvePromise = null;
+        pendingSolveReject = null;
+        callback(value);
+      };
+      const handleMessage = (event) => {
+        if (requestGeneration !== solveGeneration || worker !== requestWorker) return;
+        if (!event.data.completed) {
+          finish(reject, new Error(event.data.error || `Solver interrupted: ${event.data.limitReached || "unknown"}`));
+          return;
+        }
+        finish(resolve, event.data.solution);
+      };
+      const handleError = (event) => {
+        if (requestGeneration !== solveGeneration || worker !== requestWorker) return;
+        finish(reject, new Error(event.message || "The puzzle solver worker failed."));
+      };
+      try {
+        requestWorker = new Worker("solver-worker.js");
+        worker = requestWorker;
+        requestWorker.addEventListener("message", handleMessage);
+        requestWorker.addEventListener("error", handleError);
         pendingSolveReject = reject;
-        worker.addEventListener("message", handleMessage);
-        worker.postMessage({ occupied: [...state] });
+        timeoutId = window.setTimeout(() => {
+          if (requestGeneration !== solveGeneration || worker !== requestWorker) return;
+          finish(reject, new Error("The puzzle solver timed out."));
+        }, 15000);
+        requestWorker.postMessage({
+          occupied: [...state],
+          valid: [...VALID],
+          timeoutMs: 12000,
+          nodeLimit: 900000,
+        });
       } catch (error) {
         solvePromise = null;
         reject(error);
@@ -471,6 +618,8 @@
   }
 
   async function toggleSolutionPlayback() {
+    showToast("Solution playback is locked.", true);
+    return;
     if (playbackTimer !== null) {
       stopPlayback();
       tipText.textContent = "Solution playback stopped. The board remains at this position.";
@@ -540,13 +689,15 @@
     selected = null;
     hintedMove = null;
     stopPlayback();
-    const won = state.size === 1;
-    const stars = won ? (moveCount <= 31 ? 3 : moveCount <= 34 ? 2 : moveCount <= 40 ? 1 : 0) : 0;
+    const targetReached = state.has(activeLevel.target);
+    const won = state.size === 1 && targetReached;
+    const stars = won ? calculateStars() : 0;
     tipText.textContent = won ? "Beautifully played. You cleared the board." : `No moves remain. ${state.size} marbles are still on the board.`;
     boardStateLabel.textContent = won ? "TRIAL COMPLETE" : "NO MOVES REMAIN";
     if (won) {
       playSound("victory");
       updateBestScore();
+      updateLevelProgress(stars);
     } else {
       playSound("failure");
     }
@@ -568,7 +719,7 @@
         </p>
         <h2 id="result-title">${won ? "Marble by marble." : "No moves left."}</h2>
         <p class="result-copy">${won
-          ? state.has(24) ? "One marble remains, right in the heart of the board." : "One marble remains. A lovely way to clear the board."
+          ? state.has(activeLevel.target) ? "One marble remains on the designated target hole." : "One marble remains. A lovely way to clear the board."
           : `${state.size} marbles remain. Undo a move to find a new path, or begin again.`}</p>
         ${won ? `<div class="result-stars" aria-label="${stars} out of 3 stars">${starDisplay}</div>` : ""}
         <div class="result-stats">
@@ -613,6 +764,22 @@
     document.querySelector("#result-overlay")?.remove();
   }
 
+  function updateLevelProgress(stars) {
+    const entry = progress[activeLevel.id];
+    entry.status = "unlocked";
+    entry.starsEarned = Math.max(entry.starsEarned, stars);
+    entry.bestMoves = entry.bestMoves === null ? moveCount : Math.min(entry.bestMoves, moveCount);
+    const seconds = Math.round(elapsedSeconds + (performance.now() - startedAt) / 1000);
+    entry.bestTime = entry.bestTime === null ? seconds : Math.min(entry.bestTime, seconds);
+
+    const nextIndex = LEVELS.findIndex((level) => level.id === activeLevel.id) + 1;
+    if (entry.starsEarned > 0 && nextIndex < LEVELS.length) {
+      progress[LEVELS[nextIndex].id].status = "unlocked";
+    }
+    saveProgress();
+    renderProfile();
+  }
+
   function updateBestScore() {
     const score = { moves: moveCount, seconds: Math.round(elapsedSeconds + (performance.now() - startedAt) / 1000) };
     if (!sessionBest || score.moves < sessionBest.moves
@@ -625,6 +792,7 @@
       }
     }
     renderBestScore();
+    renderProfile();
   }
 
   function renderBestScore() {
@@ -646,14 +814,14 @@
       finished,
     };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(`${STORAGE_KEY}.level-${activeLevel.id}`, JSON.stringify(payload));
     } catch (error) {
       console.warn("Could not save your current board.", error);
     }
   }
 
   function loadGame() {
-    const saved = safeRead(STORAGE_KEY, null);
+    const saved = safeRead(`${STORAGE_KEY}.level-${activeLevel.id}`, null);
     if (!saved || !Array.isArray(saved.occupied)) return;
     const validState = saved.occupied.every((position) => VALID_SET.has(position));
     const validHistory = Array.isArray(saved.history) && saved.history.every((item) =>
@@ -667,7 +835,7 @@
       || new Set(saved.occupied).size !== saved.occupied.length) {
       console.warn("Saved board data was invalid; starting a fresh board.");
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(`${STORAGE_KEY}.level-${activeLevel.id}`);
       } catch (error) {
         console.warn("Could not clear the invalid saved board.", error);
       }
@@ -743,6 +911,59 @@
     }
   }
 
+  function rankForStars(stars) {
+    if (stars >= 15) return "Master";
+    if (stars >= 9) return "Explorer";
+    if (stars >= 3) return "Apprentice";
+    return "Novice";
+  }
+
+  function renderProfile() {
+    try {
+      const stars = Object.values(progress).reduce((total, entry) => total + entry.starsEarned, 0);
+      const completed = Object.values(progress).filter((entry) => entry.starsEarned > 0).length;
+      document.querySelector("#profile-stars").textContent = String(stars);
+      document.querySelector("#profile-completed").textContent = String(completed);
+      document.querySelector("#profile-rank").textContent = rankForStars(stars);
+      document.querySelector("#account-title").textContent = authenticatedUser?.name || "Guest player";
+      document.querySelector("#account-status").textContent = authenticatedUser
+        ? "Cloud sync active · progress is backed up to Firebase."
+        : window.MarbleFirebase?.configured
+          ? "Firebase account available · choose a sign-in method."
+          : "Progress is saved on this device. Firebase credentials are not configured.";
+
+      const progressList = document.querySelector("#progress-list");
+      progressList.replaceChildren(...LEVELS.map((level) => {
+        const entry = progress[level.id];
+        const row = document.createElement("div");
+        row.className = `progress-row${entry.status === "locked" ? " locked" : ""}`;
+        row.innerHTML = `
+          <span>${String(level.id).padStart(2, "0")}</span>
+          <b>${level.name}</b>
+          <span class="level-stars">${entry.status === "locked" ? "LOCKED" : "★".repeat(entry.starsEarned) + "☆".repeat(3 - entry.starsEarned)}</span>`;
+        return row;
+      }));
+
+      const accountButton = document.querySelector("#account-open");
+      accountButton.textContent = authenticatedUser?.name?.charAt(0).toUpperCase() || "G";
+      accountButton.title = authenticatedUser?.name || "Guest player";
+    } catch (error) {
+      console.warn("Could not render the player profile.", error);
+    }
+  }
+
+  function openAccount() {
+    accountModal.hidden = false;
+    renderProfile();
+    document.querySelector("#account-close").focus();
+  }
+  window.openMarbleAccount = openAccount;
+
+  function closeAccount() {
+    accountModal.hidden = true;
+    document.querySelector("#account-open").focus();
+  }
+
   function openRules() {
     modal.hidden = false;
     document.querySelector("#modal-close").focus();
@@ -757,10 +978,70 @@
   document.querySelector("#modal-play").addEventListener("click", closeRules);
   document.querySelector("#rules-open").addEventListener("click", openRules);
   document.querySelector("#rules-footer").addEventListener("click", openRules);
+  document.querySelector("#account-open").addEventListener("click", openAccount);
+  document.querySelector("#account-close").addEventListener("click", closeAccount);
+  accountModal.addEventListener("click", (event) => {
+    if (event.target === accountModal) closeAccount();
+  });
+  document.querySelector("#google-sign-in").addEventListener("click", async () => {
+    if (!window.MarbleFirebase?.configured) {
+      showToast("Add your Firebase web config to firebase-config.js first.", true);
+      return;
+    }
+    try {
+      await window.MarbleFirebase.googleSignIn();
+    } catch (error) {
+      showToast(error.message || "Google sign-in could not complete.", true);
+    }
+  });
+  document.querySelector("#email-sign-in").addEventListener("click", async () => {
+    if (!window.MarbleFirebase?.configured) {
+      showToast("Add your Firebase web config to firebase-config.js first.", true);
+      return;
+    }
+    const email = window.prompt("Email address");
+    if (!email) return;
+    const password = window.prompt("Password");
+    if (!password) return;
+    try {
+      await window.MarbleFirebase.emailSignIn(email, password);
+    } catch (error) {
+      showToast(error.message || "Email sign-in could not complete.", true);
+    }
+  });
+  document.querySelector("#guest-reset").addEventListener("click", () => {
+    if (!window.confirm("Reset all guest level progress?")) return;
+    progress = normalizeProgress(null);
+    saveProgress();
+    levelSelect.querySelectorAll("option").forEach((option) => {
+      const locked = progress[Number(option.value)].status === "locked";
+      option.disabled = locked;
+      option.textContent = `${option.value.padStart(2, "0")} · ${LEVELS[Number(option.value) - 1].name}${locked ? " · Locked" : ""}`;
+    });
+    renderProfile();
+    showToast("Guest progress reset.");
+  });
+  window.addEventListener("marble-auth-change", async (event) => {
+    authenticatedUser = event.detail;
+    if (authenticatedUser) {
+      try {
+        const remote = await window.MarbleFirebase.loadProgress();
+        if (remote) mergeProgress(remote);
+        else saveProgress();
+      } catch (error) {
+        console.warn("Could not load cloud progress.", error);
+      }
+    }
+    renderProfile();
+  });
   modal.addEventListener("click", (event) => {
     if (event.target === modal) closeRules();
   });
   document.addEventListener("keydown", (event) => {
+    if (!accountModal.hidden) {
+      if (event.key === "Escape") closeAccount();
+      return;
+    }
     if (!modal.hidden) {
       if (event.key === "Escape") closeRules();
       return;
@@ -781,8 +1062,70 @@
     if (key === "h") showHint();
     else if (key === "u") undoMove();
     else if (key === "r") restartGame();
-    else if (key === "s") toggleSolutionPlayback();
+    else if (key === "s") showToast("Solution playback is locked.", true);
   });
+
+  for (const level of LEVELS) {
+    const option = document.createElement("option");
+    option.value = String(level.id);
+    option.textContent = `${String(level.id).padStart(2, "0")} · ${level.name}`;
+    option.disabled = progress[level.id].status === "locked";
+    if (option.disabled) option.textContent += " · Locked";
+    levelSelect.append(option);
+  }
+  levelSelect.value = String(activeLevel.id);
+
+  function switchLevel(levelId) {
+    const level = LEVELS.find((candidate) => candidate.id === Number(levelId));
+    if (!level) return;
+    if (progress[level.id].status !== "unlocked") {
+      levelSelect.value = String(activeLevel.id);
+      showToast("Complete the previous level to unlock this board.", true);
+      return;
+    }
+    solveGeneration += 1;
+    if (worker) {
+      worker.terminate();
+      worker = null;
+    }
+    solvePromise = null;
+    stopPlayback();
+    activeLevel = level;
+    try {
+      localStorage.setItem(LEVEL_KEY, JSON.stringify(level.id));
+    } catch (error) {
+      console.warn("Could not save the selected level.", error);
+    }
+    configureLevel(level);
+    initialState = new Set(VALID.filter((position) => !level.empty.includes(position)));
+    state = new Set(initialState);
+    history = [];
+    moveCount = 0;
+    hintsRemaining = HINT_LIMIT;
+    elapsedSeconds = 0;
+    startedAt = performance.now();
+    selected = null;
+    hintedMove = null;
+    lastMoved = null;
+    finished = false;
+    solving = false;
+    document.querySelector(".eyebrow").innerHTML =
+      `<span class="eyebrow-line"></span> AWAKENING <span class="slash">/</span> TRIAL ${String(level.id).padStart(2, "0")}`;
+    document.querySelector("#game-title").textContent = level.name;
+    document.querySelector(".level-subtitle").textContent = level.subtitle;
+    document.querySelector("#target-title").textContent = level.target === 24
+      ? "Finish in the heart."
+      : "Finish on the target hole.";
+    document.querySelector(".level-stamp")?.remove();
+    buildBoard();
+    loadGame();
+    if (!state.size) state = new Set(initialState);
+    tipText.textContent = "Select a marble. Legal landing holes will glow green.";
+    render();
+    removeResult();
+  }
+
+  levelSelect.addEventListener("change", (event) => switchLevel(event.target.value));
 
   hintButton.addEventListener("click", showHint);
   undoButton.addEventListener("click", undoMove);
@@ -802,15 +1145,18 @@
     if (!muted) playSound("button");
   });
 
-  buildBoard();
-  loadGame();
-  render();
+  if (activeLevel.id === 1) {
+    buildBoard();
+    loadGame();
+    render();
+  } else {
+    switchLevel(activeLevel.id);
+  }
   renderBestScore();
   if (finished) {
-    boardStateLabel.textContent = state.size === 1 ? "TRIAL COMPLETE" : "NO MOVES REMAIN";
-    showResult(state.size === 1, state.size === 1
-      ? moveCount <= 31 ? 3 : moveCount <= 34 ? 2 : moveCount <= 40 ? 1 : 0
-      : 0);
+    const targetReached = state.size === 1 && state.has(activeLevel.target);
+    boardStateLabel.textContent = targetReached ? "TRIAL COMPLETE" : "NO MOVES REMAIN";
+    showResult(targetReached, targetReached ? calculateStars() : 0);
   } else if (legalMoves(state).length === 0) {
     finishGame();
   } else {

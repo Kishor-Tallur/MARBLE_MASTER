@@ -31,6 +31,7 @@
             <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12.5-2.5a6 6 0 0 1 0 9m2.5-11.5a9.5 9.5 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
+          <button class="avatar-button" id="account-open" type="button" aria-label="Open player profile" title="Player profile" onclick="window.openMarbleAccount ? window.openMarbleAccount() : document.querySelector('#account-modal').hidden=false">G</button>
           <button class="avatar-button" id="rules-open" type="button" aria-label="How to play" title="How to play">?</button>
         </div>
       </header>
@@ -43,10 +44,10 @@
               <h1 id="game-title">English <span>Classic</span></h1>
               <p class="level-subtitle">A timeless test of patience and foresight.</p>
             </div>
-            <div class="level-stamp" aria-label="33-hole traditional board">
-              <span class="stamp-number">33</span>
-              <span class="stamp-label">HOLES</span>
-            </div>
+            <label class="level-picker">
+              <span>LEVEL</span>
+              <select id="level-select" aria-label="Choose a level"></select>
+            </label>
           </div>
 
           <div class="board-frame" id="board-frame">
@@ -147,9 +148,9 @@
               <span><b>Start over</b><small>Reset the board</small></span>
               <kbd>R</kbd>
             </button>
-            <button class="action-button" id="solution-button" type="button">
-              <span class="action-icon" aria-hidden="true">▷</span>
-              <span><b>Watch a solution</b><small>See one full path</small></span>
+            <button class="action-button" id="solution-button" type="button" disabled>
+              <span class="action-icon" aria-hidden="true">🔒</span>
+              <span><b>Solution locked</b><small>Unavailable</small></span>
               <kbd>S</kbd>
             </button>
           </section>
@@ -163,9 +164,37 @@
 
       <footer class="page-footer">
         <span>MARBLE MASTERS <span class="footer-dot">·</span> ENGLISH CLASSIC</span>
-        <span class="footer-controls"><kbd>H</kbd> HINT <i></i> <kbd>U</kbd> UNDO <i></i> <kbd>R</kbd> RESTART <i></i> <kbd>S</kbd> SOLUTION</span>
+        <span class="footer-controls"><kbd>H</kbd> HINT <i></i> <kbd>U</kbd> UNDO <i></i> <kbd>R</kbd> RESTART</span>
         <button id="rules-footer" type="button">HOW TO PLAY <span aria-hidden="true">↗</span></button>
       </footer>
+    </div>
+
+    <div class="modal-backdrop" id="account-modal" hidden>
+      <section class="modal-card account-card" role="dialog" aria-modal="true" aria-labelledby="account-title">
+        <button class="modal-close" id="account-close" type="button" aria-label="Close">×</button>
+        <div class="modal-emblem" aria-hidden="true">G</div>
+        <p class="card-kicker">PLAYER PROFILE</p>
+        <h2 id="account-title">Guest player</h2>
+        <p class="modal-intro" id="account-status">Progress is saved on this device.</p>
+        <div class="profile-stats">
+          <div><b id="profile-stars">0</b><small>STARS</small></div>
+          <div><b id="profile-completed">0</b><small>COMPLETED</small></div>
+          <div><b id="profile-rank">Novice</b><small>RANK</small></div>
+        </div>
+        <div class="progress-list" id="progress-list" aria-label="Level progress">
+          <div class="progress-row"><span>01</span><b>English Classic</b><span class="level-stars">☆☆☆</span></div>
+          <div class="progress-row locked"><span>02</span><b>Mini Cross</b><span class="level-stars">LOCKED</span></div>
+          <div class="progress-row locked"><span>03</span><b>Diamond Step</b><span class="level-stars">LOCKED</span></div>
+          <div class="progress-row locked"><span>04</span><b>Triangle Rise</b><span class="level-stars">LOCKED</span></div>
+          <div class="progress-row locked"><span>05</span><b>Fortress Gate</b><span class="level-stars">LOCKED</span></div>
+          <div class="progress-row locked"><span>06</span><b>Forked Cross</b><span class="level-stars">LOCKED</span></div>
+        </div>
+        <div class="account-actions">
+          <button class="result-primary" id="google-sign-in" type="button">Continue with Google</button>
+          <button class="result-secondary" id="email-sign-in" type="button">Sign in with Email</button>
+          <button class="result-secondary" id="guest-reset" type="button">Reset guest progress</button>
+        </div>
+      </section>
     </div>
 
     <div class="modal-backdrop" id="modal" hidden>
@@ -186,6 +215,8 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="firebase-config.js"></script>
+    <script type="module" src="firebase-sync.js"></script>
     <script src="game.js" defer></script>
   </body>
 </html>

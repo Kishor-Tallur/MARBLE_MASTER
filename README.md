@@ -16,6 +16,16 @@ Hints are limited to 10 per board attempt and reset when the level is restarted.
 
 Run these commands from the project directory in a VS Code terminal:
 
+On Windows, the recommended setup is:
+
+```powershell
+.\setup.ps1
+```
+
+The script creates or uses `.venv`, upgrades pip, installs `requirements.txt`,
+checks Pygame-ce 2.5.8, and runs project diagnostics. You can also use the
+manual setup below:
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -37,6 +47,14 @@ If PowerShell blocks activation, use the environment's interpreter directly:
 
 Or launch with `run_game.bat` after setup. Press **Esc** to close the window.
 The window can be resized; the logical 1280 × 800 layout scales proportionally.
+
+## Firebase account sync
+
+For Google and email accounts, create a Firebase web app and enable Google and
+Email/Password authentication. Copy the generated web configuration into
+`web/firebase-config.js`. Firestore requires a `players/{uid}` document for
+progress data. Without credentials, the game still supports a fully local Guest
+profile and per-device progress.
 
 ## Play in a browser
 
@@ -60,6 +78,13 @@ with **Ctrl+C** in its terminal.
 ```powershell
 .\.venv\Scripts\python.exe main.py --headless
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Windows batch launchers are also available for tests and diagnostics:
+
+```powershell
+.\run_tests.bat
+.\diagnostics.bat
 ```
 
 The headless mode renders one frame without creating a game window.

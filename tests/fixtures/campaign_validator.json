@@ -1,0 +1,20 @@
+{
+  "levels": [
+    {
+      "id": "valid-center",
+      "seed": 101,
+      "geometry": "english_classic",
+      "starting_positions": [[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[3,0],[3,1],[3,2],[3,4],[3,5],[3,6],[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[5,2],[5,3],[5,4],[6,2],[6,3],[6,4]],
+      "target": [3,3],
+      "final_marble_count": 1
+    },
+    {
+      "id": "invalid-target",
+      "seed": 102,
+      "geometry": "english_classic",
+      "starting_positions": [[3,1],[3,2],[3,3]],
+      "target": [99,99],
+      "final_marble_count": 1
+    }
+  ]
+}
